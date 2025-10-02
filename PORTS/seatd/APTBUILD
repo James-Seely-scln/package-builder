@@ -1,0 +1,77 @@
+#!/bin/bash
+set -e
+
+# Variables
+PKG_NAME="seatd"
+PKG_VERSION="0.8.0"  # default/fallback
+PKG_DESC="seatd - a minimal seat management daemon
+ seatd is a small, fast, and minimal seat management daemon for Wayland compositors."
+PKG_DEPENDS="libc6, libsystemd0"
+PKG_ARCH="amd64"
+SRC_DIR="/src/seatd"
+BUILD_DIR="/build/$PKG_NAME"
+
+# Clean previous build
+rm -rf "$BUILD_DIR"/*
+rm -f "$SRC_DIR/.git/index.lock" 2>/dev/null || true
+
+# Clone or update seatd source
+if [ -d "$SRC_DIR/.git" ]; then
+    echo "Updating existing seatd source..."
+    cd "$SRC_DIR"
+    git fetch --all --tags --prune
+    git reset --hard
+    git clean -fdx
+else
+    echo "Cloning seatd source..."
+    git clone https://github.com/kennylevinsen/seatd.git "$SRC_DIR"
+    cd "$SRC_DIR"
+fi
+
+# Detect latest tag if available
+SEATD_TAG=$(git describe --tags "$(git rev-list --tags --max-count=1)" 2>/dev/null || echo "$PKG_VERSION")
+echo "Using seatd version: $SEATD_TAG"
+git checkout "$SEATD_TAG" || true
+
+# Install build dependencies
+apt-get update
+apt-get install -y git build-essential meson ninja-build pkg-config libsystemd-dev
+
+CORES=$(nproc)
+
+# Build seatd
+echo "Building seatd $SEATD_TAG with $CORES cores..."
+meson setup build --prefix=/usr
+ninja -C build -j$CORES
+DESTDIR="$BUILD_DIR/$PKG_NAME" ninja -C build install
+
+# Create debian folder
+mkdir -p "$BUILD_DIR/$PKG_NAME/DEBIAN"
+
+# Control file
+cat <<EOF > "$BUILD_DIR/$PKG_NAME/DEBIAN/control"
+Package: $PKG_NAME
+Version: $SEATD_TAG
+Section: libs
+Priority: optional
+Architecture: $PKG_ARCH
+Maintainer: Owen Seely <owen.seely@protonmail.com>
+Depends: $PKG_DEPENDS
+Description: $PKG_DESC
+
+EOF
+
+# Postinst script
+echo "Creating postinst script..."
+cat <<EOF > "$BUILD_DIR/$PKG_NAME/DEBIAN/postinst"
+#!/bin/bash
+set -e
+ldconfig
+EOF
+chmod 755 "$BUILD_DIR/$PKG_NAME/DEBIAN/postinst"
+
+# Build the .deb
+echo "Building Debian package..."
+dpkg-deb --build "$BUILD_DIR/${PKG_NAME}_${PKG_VERSION}_${PKG_ARCH}"
+
+echo "Debian package created: $BUILD_DIR/$PKG_NAME.deb"

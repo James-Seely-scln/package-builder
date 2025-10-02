@@ -1,0 +1,83 @@
+#!/bin/bash
+set -e
+
+# Variables
+PKG_NAME="git"
+PKG_VERSION="2.51.0"
+PKG_DESC="Git - the fast distributed version control system
+ Git is a free and open source distributed version control system
+ designed to handle everything from small to very large projects."
+PKG_DEPENDS="libssl1.1, zlib1g, libcurl4, gettext, libexpat1"
+PKG_ARCH="amd64"
+# GIT_TAG="v2.51.0"
+SRC_DIR="/src/git"
+BUILD_DIR="/build/$PKG_NAME"
+
+# Clean previous builds
+rm -rf "/src/git/.git/index.lock" "$BUILD_DIR"/*
+
+# Clone Git source
+# if [ -d "$SRC_DIR/.git" ]; then
+#     echo "Updating existing Git source..."
+    cd "$SRC_DIR"
+#     git fetch --all --tags --prune
+#     git reset --hard
+#     git clean -fdx   # optional: wipes untracked files/changes
+# else
+#     echo "Cloning Git source..."
+#     git clone https://git.kernel.org/pub/scm/git/git.git "$SRC_DIR"
+#     cd "$SRC_DIR"
+# fi
+
+# Find latest release tag
+# GIT_TAG=$(git describe --tags "$(git rev-list --tags --max-count=1)")
+
+# Optional: checkout specific version
+# echo "Using version $GIT_TAG..."
+# git checkout $GIT_TAG
+
+# Install build dependencies (inside container, already in Dockerfile, but just in case)
+apt-get update
+apt-get install -y libssl-dev libcurl4-gnutls-dev libexpat1-dev gettext unzip asciidoc xmlto docbook2x zlib1g
+
+CORES=$(nproc)
+
+# Build Git
+echo "Building Git $GIT_TAG with $CORES cores..."
+make clean
+make -j$CORES prefix=/usr all doc info 
+make prefix=/usr install DESTDIR="$BUILD_DIR/$PKG_NAME"
+
+# Create debian folder
+mkdir -p "$BUILD_DIR/$PKG_NAME/DEBIAN"
+
+# Control file
+cat <<EOF > "$BUILD_DIR/$PKG_NAME/DEBIAN/control"
+Package: $PKG_NAME
+Version: $PKG_VERSION
+Section: vcs
+Priority: optional
+Architecture: $PKG_ARCH
+Maintainer: Owen Seely <owen.seely@protonmail.com>
+Depends: $PKG_DEPENDS
+Description: $PKG_DESC
+
+EOF
+
+# Optional: postinst script to fix permissions or create symlinks
+echo "Creating postinst script..."
+cat <<EOF > "$BUILD_DIR/$PKG_NAME/DEBIAN/postinst"
+#!/bin/bash
+set -e
+ldconfig
+EOF
+chmod 755 "$BUILD_DIR/$PKG_NAME/DEBIAN/postinst"
+
+# Build the .deb
+echo "Building Debian package..."
+dpkg-deb --build "git_stage"
+
+FINAL_DEB="$BUILD_DIR/${PKG_NAME}_${PKG_VERSION}_${PKG_ARCH}.deb"
+mv "git_stage.deb" "$FINAL_DEB"
+
+echo "Debian package created: $BUILD_DIR/$FINAL_DEB.deb"

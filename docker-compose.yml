@@ -1,0 +1,13 @@
+services:
+  builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ./src:/src
+      - ./build:/build
+      - ./PORTS/${APTBUILD_TARGET}/APTBUILD:/APTBUILD
+      - ./sources.list:/etc/apt/sources.list
+      - ./sources.list.d:/etc/apt/sources.list.d
+    working_dir: /src
+    command: ["/bin/bash", "/APTBUILD"]

@@ -1,0 +1,27 @@
+{
+    "name": "seatd",
+    "repo": "https://github.com/kennylevinsen/seatd.git",
+    "license": "MIT",
+    "description": "Seatd is a lightweight Wayland seat daemon that manages input seats for Wayland compositors.",
+    "aptbuild": "APTBUILD",
+    "dependencies": {
+        "build": [
+            "meson",
+            "ninja-build",
+            "pkg-config",
+            "libsystemd-dev",
+            "libudev-dev",
+            "libxkbcommon-dev",
+            "wayland-protocols",
+            "wayland-protocols-extra",
+            "libevdev-dev"
+        ],
+        "runtime": [
+            "libsystemd0",
+            "libudev1",
+            "libxkbcommon0",
+            "libevdev2",
+            "wayland-protocols"
+        ]
+    }
+}

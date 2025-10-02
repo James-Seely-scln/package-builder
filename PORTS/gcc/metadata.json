@@ -1,0 +1,25 @@
+{
+    "name": "gcc",
+    "repo": "https://gcc.gnu.org/git/gcc.git",
+    "license": "GPL-3.0-or-later",
+    "description": "The GNU Compiler Collection: compilers for C, C++, and other languages.",
+    "aptbuild": "APTBUILD",
+    "dependencies": {
+        "build": [
+            "build-essential",
+            "libmpfr-dev",
+            "libgmp-dev",
+            "libmpc-dev",
+            "flex",
+            "bison",
+            "texinfo",
+            "wget",
+            "curl"
+        ],
+        "runtime": [
+            "libmpfr6",
+            "libgmp10",
+            "libmpc3"
+        ]
+    }
+}

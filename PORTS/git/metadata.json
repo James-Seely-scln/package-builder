@@ -1,0 +1,29 @@
+{
+    "name": "git",
+    "repo": "https://git.kernel.org/pub/scm/git/git.git",
+    "license": "GPL-2.0",
+    "description": "Git - the fast distributed version control system. Git is a free and open source distributed version control system designed to handle everything from small to very large projects.",
+    "aptbuild": "APTBUILD",
+    "dependencies": {
+        "build": [
+            "libssl-dev",
+            "libcurl4-gnutls-dev",
+            "libexpat1-dev",
+            "gettext",
+            "unzip",
+            "asciidoc",
+            "xmlto",
+            "docbook2x",
+            "zlib1g-dev",
+            "make",
+            "gcc"
+        ],
+        "runtime": [
+            "libssl1.1",
+            "zlib1g",
+            "libcurl4",
+            "gettext",
+            "libexpat1"
+        ]
+    }
+}

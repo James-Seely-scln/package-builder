@@ -1,0 +1,86 @@
+#!/bin/bash
+set -e
+
+# Variables
+PKG_NAME="gcc"
+PKG_VERSION="15.2.0"
+PKG_DESC="GCC - the GNU Compiler Collection (C/C++ only)"
+PKG_DEPENDS="libc6, libgmp-dev, libmpfr-dev, libmpc-dev, zlib1g-dev, libisl-dev"
+PKG_ARCH="amd64"
+SRC_DIR="/src/gcc"
+BUILD_DIR="/build/$PKG_NAME"
+TMP_BUILD_DIR="/tmp/build/$PKG_NAME"
+
+# Clean previous builds
+rm -rf "$TMP_BUILD_DIR"
+mkdir -p "$TMP_BUILD_DIR"
+mkdir -p "$BUILD_DIR"
+
+cd "$SRC_DIR"
+
+# Install build dependencies
+apt-get update
+apt-get install -y wget build-essential bison flex libgmp-dev libmpfr-dev \
+    libmpc-dev zlib1g-dev libisl-dev texinfo libtool-bin
+
+# Out-of-tree build
+mkdir -p build
+cd build
+
+# Ensure configure is executable
+chmod +x ../configure
+../configure --prefix=/usr \
+    --disable-multilib \
+    --enable-languages=c,c++ \
+    --disable-bootstrap \
+    --disable-nls \
+    --disable-lto
+
+# Start timing
+START_TIME=$(date +%s)
+
+# Parallel build (limit to half cores to avoid stalls in Docker)
+CORES=$(($(nproc) / 2))
+[ "$CORES" -lt 2 ] && CORES=2
+echo "Building GCC $PKG_VERSION with $CORES cores..."
+make -j"$CORES"
+
+# Install into temporary staging directory
+make install DESTDIR="$TMP_BUILD_DIR"
+
+# Stop timing
+END_TIME=$(date +%s)
+ELAPSED=$((END_TIME - START_TIME))
+
+# Create Debian package structure (inside tmp dir)
+mkdir -p "$TMP_BUILD_DIR/DEBIAN"
+
+# Control file
+cat <<EOF > "$TMP_BUILD_DIR/DEBIAN/control"
+Package: $PKG_NAME
+Version: $PKG_VERSION
+Section: devel
+Priority: optional
+Architecture: $PKG_ARCH
+Maintainer: Owen Seely <owen.seely@protonmail.com>
+Depends: $PKG_DEPENDS
+Description: $PKG_DESC
+EOF
+
+# Postinst script
+cat <<EOF > "$TMP_BUILD_DIR/DEBIAN/postinst"
+#!/bin/bash
+set -e
+ldconfig
+EOF
+chmod 755 "$TMP_BUILD_DIR/DEBIAN/postinst"
+
+# Build .deb inside tmp dir
+dpkg-deb --build "$TMP_BUILD_DIR"
+
+# Move final .deb to shared build folder with proper name
+FINAL_DEB="$BUILD_DIR/${PKG_NAME}_${PKG_VERSION}_${PKG_ARCH}.deb"
+mv "$TMP_BUILD_DIR.deb" "$FINAL_DEB"
+
+echo "Debian package created: $FINAL_DEB"
+echo "Compilation time: $ELAPSED seconds"
